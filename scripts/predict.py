@@ -17,6 +17,18 @@ def main():
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     config = load_config(args.config)
+    if "evaluation_config" in config:
+        from foodclass.inference.candidates import diagnose
+        evaluation = load_config(project_path(config["evaluation_config"]))
+        output = project_path(config["output_dir"])
+        if not output.resolve().is_relative_to(project_path("outputs/round10").resolve()):
+            raise ValueError("Prediction artifacts must stay under outputs/round10")
+        archive = project_path(evaluation["evaluation_directory"]) / "evaluation.npz"
+        if args.dry_run:
+            print(f"Would audit candidates from {archive}")
+            return
+        diagnose(evaluation, archive, output)
+        return
     prediction = config.get("prediction", {})
     runtime = config.get("runtime", {})
     print(json.dumps({"device": "cpu", "dtype": "float64", "batch_size": runtime.get("batch_size", 4),

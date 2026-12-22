@@ -20,6 +20,10 @@
 
 `src/foodclass/training/` 中的经典分类头在 CPU 上使用缓存特征。标准化器与超参数选择都在训练折内拟合，验证折只用于预测和评估。学习 PyTorch 微调可阅读 `legacy/experiments/round5_finetune.py`，重点关注冻结骨干、解冻末块、AdamW 参数组，以及验证时切回 `eval()` 的区别。
 
+`training/finetune.py` 使用 `requires_grad_(False)` 冻结参数，再分别打开最后两个 Transformer 模块的梯度。训练时冻结前缀保持 `eval()`，解冻块和分类头切回训练模式。AdamW 的两个参数组分别设置骨干和分类头的学习率。`loss.backward()` 之后先裁剪梯度，再更新参数，最后更新可训练参数的 EMA。评估时使用 EMA 权重和四视图平均概率。
+
+`training/residual.py` 在缓存特征上演示 LayerNorm、残差投影和 Feature Mixup。训练期 Logit Adjustment 在交叉熵前添加当前训练折的类别对数先验。推理期先验校准从已经训练好的类别对数概率中扣除训练先验。两种方法分别评估。
+
 ## 真机基准
 
 重命名前的真机基准使用 32 张比赛图片和 128 个视图。SigLIP2 NaFlex 在 MPS FP16 下约 6.69 秒，EVA02-448 约 12.97 秒。报告保存于 `outputs/round9_hetero/reports/framework/`。

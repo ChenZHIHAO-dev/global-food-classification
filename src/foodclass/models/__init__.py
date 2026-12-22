@@ -49,37 +49,43 @@ class TimmBackbone:
                          "pooling": self.pooling, "native_aspect": self.native_aspect,
                          "data_config": data_config, "native_options": options, "output_dim": None}
 
-    def encode(self, images):
+    def prepare(self, images):
         if not images:
-            raise ValueError("encode requires at least one image")
+            raise ValueError("A backbone batch requires at least one image")
+        return [self.transform(ImageOps.exif_transpose(image).convert("RGB")) for image in images]
+
+    def forward_prepared(self, transformed):
+        # The caller selects inference_mode or gradient tracking. Both paths use
+        # identical timm preprocessing, native patch masks and feature pooling.
+        if self.native_aspect:
+            batch, _ = self.collator([(image, 0) for image in transformed])
+            inputs = {key: value.to(self.device) for key, value in batch.items() if isinstance(value, torch.Tensor)}
+            features = self.model.forward_features(**inputs)
+            if self.pooling == "mean_patch":
+                mask = features["patch_valid"].unsqueeze(-1)
+                return (features["patches"] * mask).sum(1) / mask.sum(1).clamp_min(1)
+            if self.pooling == "pre_logits":
+                return self.model.forward_head(**features, pre_logits=True)
+            raise ValueError(f"Unsupported NaFlex pooling {self.pooling!r}")
+
+        features = self.model.forward_features(torch.stack(transformed).to(self.device))
+        if self.pooling == "cls_patch_concat":
+            prefix = int(getattr(self.model, "num_prefix_tokens", 0))
+            if features.ndim != 3 or not prefix:
+                raise ValueError("CLS plus patch pooling requires prefix-token transformer features")
+            return torch.cat((features[:, 0], features[:, prefix:].mean(1)), dim=1)
+        if self.pooling == "pre_logits":
+            return self.model.forward_head(features, pre_logits=True)
+        raise ValueError(f"Unsupported pooling {self.pooling!r}")
+
+    def encode(self, images):
         started = time.perf_counter()
-        transformed = [self.transform(ImageOps.exif_transpose(image).convert("RGB")) for image in images]
+        transformed = self.prepare(images)
         preprocessing_seconds = time.perf_counter() - started
         synchronize(self.device)
         started = time.perf_counter()
         with torch.inference_mode(), autocast_context(self.device, self.dtype):
-            if self.native_aspect:
-                batch, _ = self.collator([(image, 0) for image in transformed])
-                inputs = {key: value.to(self.device) for key, value in batch.items() if isinstance(value, torch.Tensor)}
-                features = self.model.forward_features(**inputs)
-                if self.pooling == "mean_patch":
-                    mask = features["patch_valid"].unsqueeze(-1)
-                    output = (features["patches"] * mask).sum(1) / mask.sum(1).clamp_min(1)
-                elif self.pooling == "pre_logits":
-                    output = self.model.forward_head(**features, pre_logits=True)
-                else:
-                    raise ValueError(f"Unsupported NaFlex pooling {self.pooling!r}")
-            else:
-                features = self.model.forward_features(torch.stack(transformed).to(self.device))
-                if self.pooling == "cls_patch_concat":
-                    prefix = int(getattr(self.model, "num_prefix_tokens", 0))
-                    if features.ndim != 3 or not prefix:
-                        raise ValueError("CLS plus patch pooling requires prefix-token transformer features")
-                    output = torch.cat((features[:, 0], features[:, prefix:].mean(1)), dim=1)
-                elif self.pooling == "pre_logits":
-                    output = self.model.forward_head(features, pre_logits=True)
-                else:
-                    raise ValueError(f"Unsupported pooling {self.pooling!r}")
+            output = self.forward_prepared(transformed)
         synchronize(self.device)
         self.last_timings = {"preprocess_seconds": preprocessing_seconds, "forward_seconds": time.perf_counter() - started}
         output = F.normalize(output.float(), dim=1)
@@ -105,9 +111,12 @@ class TransformersBackbone:
         self.model = model_type.from_pretrained(source, **options).eval().to(self.device)
         self.pooling = config.get("pooling", "cls_patch_concat")
         self.last_probabilities = None
+        probability_classes = ([self.model.config.id2label[label] for label in range(self.model.config.num_labels)]
+                               if self.classifier else None)
         self.metadata = {"backend": "transformers", "name": config["name"], "source": str(source),
                          "revision": config.get("revision"), "device": str(self.device), "dtype": str(self.dtype),
-                         "pooling": self.pooling, "output_dim": None, "classification_model": self.classifier}
+                         "pooling": self.pooling, "output_dim": None, "classification_model": self.classifier,
+                         "probability_classes": probability_classes}
 
     def encode(self, images):
         if not images:
@@ -122,7 +131,11 @@ class TransformersBackbone:
         with torch.inference_mode(), autocast_context(self.device, self.dtype):
             outputs = self.model(**inputs, output_hidden_states=True, return_dict=True)
             tokens = getattr(outputs, "last_hidden_state", None)
-            if tokens is None and outputs.hidden_states:
+            if self.pooling == "penultimate_mean_patch":
+                if not outputs.hidden_states or len(outputs.hidden_states) < 2:
+                    raise ValueError("Backbone does not expose a penultimate hidden state")
+                tokens = outputs.hidden_states[-2]
+            elif tokens is None and outputs.hidden_states:
                 tokens = outputs.hidden_states[-1]
             if tokens is None:
                 raise ValueError("Backbone does not expose image hidden states")
@@ -131,7 +144,7 @@ class TransformersBackbone:
             elif tokens.ndim == 3 and self.pooling == "cls_patch_concat":
                 registers = int(getattr(self.model.config, "num_register_tokens", 0))
                 output = torch.cat((tokens[:, 0], tokens[:, 1 + registers:].mean(1)), dim=1)
-            elif tokens.ndim == 3 and self.pooling == "mean_patch":
+            elif tokens.ndim == 3 and self.pooling in ("mean_patch", "penultimate_mean_patch"):
                 output = tokens.mean(1)
             elif tokens.ndim == 3 and self.pooling == "cls":
                 output = tokens[:, 0]

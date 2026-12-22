@@ -1,19 +1,59 @@
 seed: 42
-full_run_authorized: false
+full_run_authorized: true
 data_zip: /Users/czh/Downloads/全球特色美食图像分类.zip
-runtime:
-  dtype: float32
-  batch_size: 2
-  num_workers: 0
-features:
-  train: outputs/round9_hetero/cache/features/siglip2_naflex_train.npz
-  test: outputs/round9_hetero/cache/features/siglip2_naflex_test.npz
+evaluation_directory: outputs/round9_hetero/reports/framework
+extraction_config: configs/round9_extract.yaml
+history_config: configs/history.yaml
+families:
+  siglip2_naflex:
+    lineage: siglip
+  eva02_448:
+    lineage: eva02
+  convnext_dinov3:
+    lineage: dinov3
+    optional: true
+  food101:
+    lineage: siglip
+    optional: true
+  dinov3_large:
+    lineage: dinov3
+    optional: true
+baselines:
+  round5:
+    path: outputs/round5/finetune_comparison.npz
+    key: all_three
+  round8:
+    path: outputs/round8/scores.npz
+    key: global_local_svm
+anchor:
+  feature_metrics: outputs/round5/metrics.json
+  pooled: outputs/round5/features_{split}_{feature_key}.npz
+  local: outputs/round8/local_{split}.npz
 training:
-  head: lr
+  cpu_threads: 2
   inner_splits: 3
   prior_tau: 1.0
-evaluation_output: outputs/round9_hetero/reports/evaluation.npz
-prediction:
-  probabilities: outputs/round9_hetero/reports/evaluation.npz
-  strategy: argmax
-  output: outputs/round9_hetero/submissions/candidate.csv
+  heads:
+    lr:
+      regularization: [0.1, 1, 10]
+      class_weight: [null, balanced]
+    ridge:
+      regularization: [0.1, 1, 10]
+      class_weight: [null]
+    cosine:
+      regularization: [1]
+      class_weight: [null]
+  blend_weights: [0.1, 0.2, 0.3, 0.5]
+residual:
+  hidden: 256
+  epochs: 24
+  batch_size: 64
+  learning_rate: 0.001
+  weight_decay: 0.01
+  dropout: 0.3
+  mixup: 0.2
+  smoothing: 0.05
+pseudo:
+  confidence: 0.99
+  minimum_families: 4
+  weights: [0.5, 1.0]

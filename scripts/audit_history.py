@@ -18,6 +18,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=Path("configs/history.yaml"))
     parser.add_argument("--candidate", type=Path)
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     config = load_config(args.config)
     train, test, _ = load_tables(project_path(config["data_zip"]))
@@ -52,7 +53,7 @@ def main():
         candidate = pd.read_csv(project_path(args.candidate), dtype={"id": str})
         validate_submission(candidate, test.id, classes)
         report["candidate_check"] = check_history_feasibility(candidate, histories, test.id)
-    output = project_path(config["output"])
+    output = project_path(args.output or config["output"])
     if not output.resolve().is_relative_to(project_path("outputs").resolve()):
         raise ValueError("Audit reports must stay under outputs/")
     atomic_json(output, report)

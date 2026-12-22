@@ -1,0 +1,18 @@
+seed: 42
+full_run_authorized: true
+extraction_config: configs/round9_extract.yaml
+evaluation: outputs/round9_hetero/reports/framework/evaluation.npz
+output_dir: outputs/round10
+models: [siglip2_naflex, eva02_448]
+training:
+  dtype: bfloat16
+  last_blocks: 2
+  epochs: 4
+  batch_size: 2
+  backbone_lr: 0.00001
+  head_lr: 0.0005
+  weight_decay: 0.01
+  ema_decay: 0.99
+  prior_tau: 1.0
+  grad_clip: 1.0
+  smoothing: 0.05

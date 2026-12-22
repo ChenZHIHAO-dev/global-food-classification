@@ -25,6 +25,21 @@ python3.11 -m venv .venv-mps
 
 带 `--config configs/round9_extract.yaml --model-key siglip2_naflex` 可用实际骨干测速。若有本地 safetensors 权重，可附加 `--checkpoint` 指定路径。YAML 中的 `data_zip` 指向比赛 ZIP，换机器时需要修改。对应模型的 32 张四视图测速、MPS 验证和测试均通过后，全量流程仍需用户确认并通过代码门控。
 
+## Round 9 / 10 复现
+
+在启用 MPS 的 Mac 主机终端依次执行。全量提取按模型串行运行，缓存支持从已验证的图像前缀继续。评估和微调分别在 MPS 上完成 32 张图的训练基准后才进入全量阶段。
+
+```bash
+export PYTORCH_ENABLE_MPS_FALLBACK=0
+.venv-mps/bin/python -u scripts/run_extraction.py --config configs/round9_extract.yaml
+.venv-mps/bin/python -u scripts/train_eval.py --config configs/round9_eval.yaml --require-mps
+.venv-mps/bin/python -u scripts/run_finetune.py --config configs/round10_finetune.yaml --require-mps
+.venv-mps/bin/python -u scripts/predict.py --config configs/round10_predict.yaml
+.venv-mps/bin/python -u scripts/gate_decision.py --config configs/round10_predict.yaml
+```
+
+先看 `outputs/round9_hetero/reports/framework/evaluation.json` 的外折指标和内层选择明细，再看 `outputs/round10/reports/round9_final_decision.md`。Fold 0 必须同时超过对应冻结特征的两项准确率，微调才继续其余折。最终导出要求独立审计报告为具体候选记录 `PASS` 和 SHA-256，且候选通过其余提交门控。
+
 ## 历史结果核对
 
 ```bash

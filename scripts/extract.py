@@ -2,6 +2,7 @@
 import argparse
 import fcntl
 import json
+import os
 import random
 from pathlib import Path
 import sys
@@ -23,6 +24,8 @@ def main():
     parser.add_argument("--require-mps", action="store_true", default=True)
     args = parser.parse_args()
     config = load_config(args.config)
+    if os.environ.get("PYTORCH_ENABLE_MPS_FALLBACK") == "1":
+        raise RuntimeError("Disable PYTORCH_ENABLE_MPS_FALLBACK before extraction")
     random.seed(config["seed"])
     import numpy as np
     import torch
@@ -64,6 +67,12 @@ def main():
                 print(json.dumps({"device": str(device), "dtype": dtype, "batch_size": batch_size,
                                   "num_workers": workers, "model": key,
                                   "cache_exists": (cache_dir / f"{key}_train.npz").exists()}, ensure_ascii=False), flush=True)
+                if model_config.get("check_gated_access"):
+                    from huggingface_hub import get_hf_file_metadata, get_token, hf_hub_url
+                    if not get_token():
+                        raise RuntimeError("Hugging Face gated checkpoint requires an authenticated local token")
+                    get_hf_file_metadata(hf_hub_url(model_config["name"], "model.safetensors"),
+                                         token=True, timeout=8)
                 adapter = create_backbone(model_config, device, dtype)
                 results = {}
                 splits = (("train", train),) if args.dry_run else (("train", train), ("test", test))
@@ -75,13 +84,22 @@ def main():
                                   "adapter": {name: value for name, value in adapter.metadata.items() if name != "output_dim"}}
                     store = FeatureStore(cache_dir / f"{key}_{split}.npz", ids, provenance)
                     try:
-                        _, results[split] = extract_split(adapter, dataset, store, batch_size, workers)
+                        _, results[split] = extract_split(
+                            adapter, dataset, store, batch_size, workers,
+                            checkpoint_every_batches=int(runtime.get("checkpoint_every_batches", 1)),
+                            resume=not args.dry_run)
                     finally:
                         dataset.close()
-                atomic_json(output / "reports/framework" / f"{key}_{'dry_run' if args.dry_run else 'extraction'}.json",
-                            {"model": adapter.metadata, "results": results, "config_fingerprint": fingerprint(config)})
                 manifest_path = output / "cache/manifest.json"
                 manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
+                previous = manifest.get(f"{key}_full", {}).get("results", {})
+                if not args.dry_run:
+                    for split, result in results.items():
+                        original = previous.get(split, {})
+                        if result["cache_hit"] and original.get("processed_images") == result["images"]:
+                            results[split] = {**original, "verified_cache_hit": True}
+                atomic_json(output / "reports/framework" / f"{key}_{'dry_run' if args.dry_run else 'extraction'}.json",
+                            {"model": adapter.metadata, "results": results, "config_fingerprint": fingerprint(config)})
                 manifest[f"{key}_{'dry_run' if args.dry_run else 'full'}"] = {
                     "model": adapter.metadata, "results": results, "config_fingerprint": fingerprint(config)}
                 atomic_json(manifest_path, manifest)
