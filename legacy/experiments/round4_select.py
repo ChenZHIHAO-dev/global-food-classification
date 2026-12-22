@@ -8,7 +8,7 @@ import numpy as np
 from sklearn.metrics import confusion_matrix
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "outputs" / "round4"
 ROUND3 = ROOT / "outputs" / "round3"
 

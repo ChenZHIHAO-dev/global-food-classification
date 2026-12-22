@@ -1,0 +1,19 @@
+seed: 42
+full_run_authorized: false
+data_zip: /Users/czh/Downloads/全球特色美食图像分类.zip
+runtime:
+  dtype: float32
+  batch_size: 2
+  num_workers: 0
+features:
+  train: outputs/round9_hetero/cache/features/siglip2_naflex_train.npz
+  test: outputs/round9_hetero/cache/features/siglip2_naflex_test.npz
+training:
+  head: lr
+  inner_splits: 3
+  prior_tau: 1.0
+evaluation_output: outputs/round9_hetero/reports/evaluation.npz
+prediction:
+  probabilities: outputs/round9_hetero/reports/evaluation.npz
+  strategy: argmax
+  output: outputs/round9_hetero/submissions/candidate.csv

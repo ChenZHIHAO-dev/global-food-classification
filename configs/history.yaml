@@ -1,0 +1,30 @@
+seed: 42
+data_zip: /Users/czh/Downloads/全球特色美食图像分类.zip
+output: outputs/round9_hetero/reports/framework/history_audit.json
+# Scores are manually recorded historical observations. Check the Kaggle
+# evaluation population before interpreting distances as full-score exclusions.
+history:
+  baseline:
+    path: outputs/submission.csv
+    score: 0.97532
+    # This historical transcription matches 593/608 only when truncated.
+    # The original display convention has not been independently verified.
+    display: truncated
+  optimized:
+    path: outputs/optimization/submission_optimized.csv
+    score: 0.99013
+  large_soft:
+    path: outputs/optimization/submission_large_soft.csv
+    score: 0.98684
+  round3:
+    path: outputs/round3/submission_round3.csv
+    score: 0.99342
+  round3_siglip_clip:
+    path: outputs/round3/submission_siglip_clip.csv
+    score: 0.98684
+  round5:
+    path: outputs/round5/submission_so400m_uniform_assumption.csv
+    score: 0.99671
+  round7:
+    path: outputs/round7/submission_so400m_knn_uniform.csv
+    score: 0.99671

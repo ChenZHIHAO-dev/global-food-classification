@@ -9,7 +9,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedKFold
 
 
-ROOT = Path(__file__).resolve().parent / "outputs"
+ROOT = Path(__file__).resolve().parents[2] / "outputs"
 OUT = ROOT / "round4"
 
 

@@ -23,7 +23,7 @@ from sklearn.svm import SVC
 from transformers import AutoImageProcessor, AutoModel
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 MODEL_ID = "facebook/dinov2-base"
 MODEL_REVISION = "f9e44c814b77203eaa57a6bdbbd535f21ede1415"
 IMAGE_SIZE = 224

@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import numpy as np
 
-ROOT = Path(__file__).resolve().parent / 'outputs'
+ROOT = Path(__file__).resolve().parents[2] / 'outputs'
 R5, OUT = ROOT / 'round5', ROOT / 'round8'
 
 

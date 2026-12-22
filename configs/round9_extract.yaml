@@ -1,0 +1,37 @@
+seed: 42
+full_run_authorized: false
+data_zip: /Users/czh/Downloads/全球特色美食图像分类.zip
+output_dir: outputs/round9_hetero
+runtime:
+  require_mps: true
+  dtype: float16
+  batch_size: 1
+  num_workers: 0
+models:
+  - key: siglip2_naflex
+    backend: timm
+    name: naflexvit_so400m_patch16_siglip.v2_webli
+    pretrained: true
+    native_aspect: true
+    max_seq_len: 576
+    pooling: pre_logits
+  - key: eva02_448
+    backend: timm
+    name: eva02_large_patch14_448.mim_m38m_ft_in22k_in1k
+    pretrained: true
+    pooling: pre_logits
+  - key: convnext_dinov3
+    backend: timm
+    name: convnext_large.dinov3_lvd1689m
+    pretrained: true
+    pooling: pre_logits
+  - key: dinov3_large
+    backend: transformers
+    name: facebook/dinov3-vitl16-pretrain-lvd1689m
+    local_files_only: true
+    pooling: cls_patch_concat
+  - key: food101
+    backend: transformers
+    name: prithivMLmods/Food-101-93M
+    classification_model: true
+    pooling: cls

@@ -15,7 +15,7 @@ from mlx_vlm import generate, load
 from mlx_vlm.prompt_utils import apply_chat_template
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "outputs" / "round4"
 MODEL_ID = "mlx-community/Qwen3-VL-2B-Instruct-4bit"
 MODEL_REVISION = "9c4f5209e57b31f4b9dfba735de3fb983739c9cc"

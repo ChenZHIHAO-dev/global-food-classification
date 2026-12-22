@@ -7,7 +7,7 @@ from sklearn.model_selection import StratifiedKFold, RepeatedStratifiedKFold
 from sklearn.svm import SVC
 from round5_compare import balanced, sensitivity
 
-ROOT = Path(__file__).resolve().parent / 'outputs'
+ROOT = Path(__file__).resolve().parents[2] / 'outputs'
 OUT = ROOT / 'round6'
 R5 = ROOT / 'round5'
 GROUP = np.array(['falafel','shawarma','tacos'])
